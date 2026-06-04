@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Attendance - Brilliant English School</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #f3f4f6; color: #333; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        
+        .header { text-align: center; margin-bottom: 20px; width: 100%; max-width: 500px; }
+        .header h1 { color: #1e3a8a; font-size: 1.5rem; }
+        
+        .toggle-btns { display: flex; gap: 10px; margin-bottom: 20px; }
+        .toggle-btns button { flex: 1; padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-active { background: #1e3a8a; color: white; }
+        .btn-inactive { background: #e5e7eb; color: #4b5563; }
+
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; display: none; text-align: center; }
+        .active-card { display: block; }
+
+        /* Login & Reg Form Styles */
+        .login-box { display: flex; flex-direction: column; gap: 15px; text-align: left; }
+        .login-box label { font-weight: bold; color: #1e3a8a; }
+        .forgot-link { color: #4f46e5; text-decoration: underline; cursor: pointer; font-size: 0.9rem; text-align: right; }
+        .reg-toggle-btn { background: none; border: none; color: #1e3a8a; text-decoration: underline; cursor: pointer; font-size: 0.95rem; font-weight: bold; margin-top: 10px; }
+
+        /* School QR Display Styles */
+        #qrcode-container { display: flex; justify-content: center; margin: 20px 0; padding: 20px; background: #fff; border: 2px dashed #1e3a8a; border-radius: 10px; }
+        .print-btn { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 1rem; width: 100%; margin-bottom: 20px;}
+
+        /* Admin Action Boxes */
+        .admin-box { text-align: left; background: #f9fafb; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb; margin-top: 15px; }
+        .admin-box h3 { margin-bottom: 10px; font-size: 1.1rem; color: #1e3a8a; }
+        .form-input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.95rem; }
+        .flex-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        
+        .action-btn { color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; flex: 1; min-width: 100px; text-align: center; }
+        .btn-blue { background: #4f46e5; } .btn-blue:hover { background: #4338ca; }
+        .btn-yellow { background: #f59e0b; padding: 5px 10px; font-size: 0.8rem; margin-right: 5px; } .btn-yellow:hover { background: #d97706; }
+        .btn-red { background: #ef4444; padding: 5px 10px; font-size: 0.8rem; } .btn-red:hover { background: #dc2626; }
+        .btn-green { background: #25D366; } .btn-green:hover { background: #128C7E; }
+        .btn-dark { background: #374151; } .btn-dark:hover { background: #1f2937; }
+        .btn-logout { background: #ef4444; margin-bottom: 15px; width: 100%; }
+
+        /* Tables */
+        .table-responsive { width: 100%; overflow-x: auto; }
+        .record-table { width: 100%; border-collapse: collapse; margin-top: 10px; text-align: left; font-size: 0.9rem; }
+        .record-table th, .record-table td { padding: 10px; border-bottom: 1px solid #eee; }
+        .record-table th { background: #f3f4f6; color: #4b5563; }
+        .status-present { background: #d1fae5; color: #065f46; padding: 3px 8px; border-radius: 12px; }
+        .status-late { background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 12px; }
+
+        /* Teacher Scanner Styles */
+        select { width: 100%; padding: 12px; margin-bottom: 20px; border-radius: 6px; border: 1px solid #ccc; font-size: 1rem; }
+        #reader { width: 100%; margin: 0 auto; border-radius: 10px; overflow: hidden; background: #000; display: none; }
+        
+        .success-msg { display: none; background: #e0f2fe; color: #0369a1; padding: 15px; border-radius: 8px; margin-top: 15px; border-left: 5px solid #0284c7; text-align: left; }
+        .late-msg { background: #fef2f2; color: #991b1b; border-left: 5px solid #dc2626; }
+        .success-msg h3 { margin-bottom: 5px; font-size: 1.2rem; }
+
+        /* Calendar Styles */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+        .calendar-day-header { font-weight: bold; background: #e5e7eb; padding: 5px; border-radius: 4px; font-size: 0.8rem; }
+        .calendar-cell { padding: 8px 5px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; font-size: 0.85rem; position: relative; }
+        .cal-sunday { background: #fee2e2; color: #b91c1c; font-weight: bold; }
+        .cal-holiday { background: #fef08a; color: #854d0e; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Brilliant English School</h1>
+        <p>Smart QR Attendance System</p>
+    </div>
+
+    <div class="toggle-btns">
+        <button id="btn-admin" class="btn-inactive" onclick="switchView('admin')">School Admin</button>
+        <button id="btn-teacher" class="btn-active" onclick="switchView('teacher')">Teacher Scan</button>
+    </div>
+
+    <div id="card-login" class="card">
+        <h2>Admin Login</h2>
+        <div class="login-box" style="margin-top: 20px;">
+            <div>
+                <label>Username / Contact No.</label>
+                <input type="text" id="admin-user" class="form-input" placeholder="Enter Username or Phone">
+            </div>
+            <div>
+                <label>Password</label>
+                <input type="password" id="admin-pass" class="form-input" placeholder="Enter Password">
+            </div>
+            <button class="action-btn btn-blue" onclick="checkLogin()">Login</button>
+            <div style="display:flex; justify-content: space-between; align-items:center; margin-top:10px;">
+                <button class="reg-toggle-btn" onclick="toggleAuthView('register')">Register New Admin</button>
+                <span class="forgot-link" onclick="handleForgotPasswordOTP()">Forgot Password?</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="card-register" class="card">
+        <h2>Admin Registration</h2>
+        <p style="font-size:0.85rem; color:#666; margin-bottom:15px;">Fill details to register as system administrator</p>
+        <div class="login-box">
+            <div>
+                <label>Admin Full Name</label>
+                <input type="text" id="reg-name" class="form-input" placeholder="e.g., Amit Kumar">
+            </div>
+            <div>
+                <label>Designation / Post</label>
+                <input type="text" id="reg-post" class="form-input" placeholder="e.g., Principal / Head Master">
+            </div>
+            <div>
+                <label>Contact Number (10 digits)</label>
+                <input type="text" id="reg-phone" class="form-input" placeholder="Enter Mobile Number">
+            </div>
+            <div>
+                <label>Create Login Password</label>
+                <input type="password" id="reg-pass" class="form-input" placeholder="Create Password">
+            </div>
+            <button class="action-btn btn-blue" onclick="handleRegistrationOTP()">Verify Mobile & Register</button>
+            <center><button class="reg-toggle-btn" onclick="toggleAuthView('login')">Back to Login</button></center>
+        </div>
+    </div>
+
+    <div id="card-admin" class="card">
+        <button class="action-btn btn-logout" onclick="logoutAdmin()">Logout Admin</button>
+        <h2 id="admin-welcome-title">School Attendance QR</h2>
+        <div id="qrcode-container"></div>
+        <button class="print-btn" onclick="window.print()">Print QR Code</button>
+
+        <div class="admin-box" id="teacher-form-box">
+            <h3 id="form-box-title">Add New Teacher</h3>
+            <input type="hidden" id="edit-teacher-index" value="">
+            <input type="text" id="t-id" placeholder="Teacher ID (e.g., T004)" class="form-input">
+            <input type="text" id="t-name" placeholder="Full Name" class="form-input">
+            <input type="text" id="t-sub" placeholder="Subject" class="form-input">
+            <input type="text" id="t-phone" placeholder="WhatsApp No. (10 digits)" class="form-input">
+            <input type="number" id="t-salary" placeholder="Monthly Salary (Rs.)" class="form-input">
+            <div id="form-action-buttons">
+                <button class="action-btn btn-blue" id="btn-submit-teacher" onclick="addNewTeacher()">Add Teacher</button>
+            </div>
+        </div>
+
+        <div class="admin-box">
+            <h3>Manage Teachers</h3>
+            <div class="table-responsive">
+                <table class="record-table">
+                    <thead><tr><th>Name / ID & Sub</th><th>Salary</th><th>Action</th></tr></thead>
+                    <tbody id="manage-teacher-list"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="admin-box">
+            <h3>School Holiday Calendar (2026 - 2030)</h3>
+            <div class="flex-row">
+                <select id="cal-year-select" class="form-input" style="flex:1; margin-bottom:10px;" onchange="renderCalendarGrid()"></select>
+                <select id="cal-month-select" class="form-input" style="flex:1; margin-bottom:10px;" onchange="renderCalendarGrid()"></select>
+            </div>
+            <div class="calendar-grid" id="calendar-view-container"></div>
+        </div>
+
+        <div class="admin-box">
+            <h3>Report & Monthly Salary</h3>
+            <select id="report-teacher-select" class="form-input"></select>
+            <input type="month" id="report-month" class="form-input" min="2026-01" max="2030-12">
+            <div class="flex-row">
+                <button class="action-btn btn-blue" onclick="processReport('view')">View on Screen</button>
+                <button class="action-btn btn-dark" onclick="processReport('download')">Download CSV</button>
+                <button class="action-btn btn-green" onclick="processReport('whatsapp')">Send WhatsApp</button>
+            </div>
+            <div id="monthly-report-display" style="display:none; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 15px;"></div>
+        </div>
+
+        <h3 style="margin-top: 30px; text-align: left;">Today's Scan Logs</h3>
+        <table class="record-table">
+            <thead><tr><th>Name</th><th>Time</th><th>Status</th></tr></thead>
+            <tbody id="admin-logs"></tbody>
+        </table>
+    </div>
+
+    <div id="card-teacher" class="card active-card">
+        <h2>Mark Your Attendance</h2>
+        <p style="font-size: 0.9rem; color: #666; margin-bottom: 15px;">Select your name and scan the school QR code.</p>
+        
+        <select id="teacher-select" onchange="handleTeacherSelectionChange()">
+            <option value="">-- Select Your Name --</option>
+        </select>
+
+        <div id="reader"></div>
+
+        <div id="success-box" class="success-msg">
+            <h3 id="msg-title">ATTENDANCE MARKED</h3>
+            <p id="success-details"></p>
+        </div>
+    </div>
+
+<script>
+    const SECRET_TOKEN = "BRILLIANT_SCHOOL_OFFICIAL_QR_2026";
+    
+    let html5QrCode = null;
+    let isScanning = false;
+    let isAdminLoggedIn = false;
+
+    // Master List for Official Holidays (2026-2030)
+    const GOVT_HOLIDAYS_MAP = {
+        "01-26": "Republic Day",
+        "08-15": "Independence Day",
+        "10-02": "Gandhi Jayanti",
+        "05-01": "May Day",
+        "12-25": "Christmas",
+        "03-25": "Holi Festival",
+        "11-08": "Diwali",
+        "04-02": "Good Friday",
+        "10-23": "Dussehra",
+        "08-28": "Raksha Bandhan"
+    };
+
+    // Admin Account Credentials
+    let adminCreds = JSON.parse(localStorage.getItem("qr_admin_account_v2")) || { 
+        user: "admin", 
+        pass: "admin123", 
+        name: "Head Master", 
+        post: "Administrator", 
+        phone: "9999999999" 
+    };
+
+    let attendanceLogs = JSON.parse(localStorage.getItem("qr_attendance_logs")) || [];
+    let registeredTeachers = JSON.parse(localStorage.getItem("qr_registered_teachers")) || [
+        { id: "T001", name: "Priya Sharma", subject: "Mathematics", phone: "9876543210", salary: 25000 },
+        { id: "T002", name: "Rajesh Kumar", subject: "Science", phone: "9876543211", salary: 22000 }
+    ];
+
+    // Build QR
+    new QRCode(document.getElementById("qrcode-container"), {
+        text: SECRET_TOKEN, width: 200, height: 200, colorDark : "#1e3a8a", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H
+    });
+
+    // --- Admin Views Management Switcher ---
+    function toggleAuthView(targetView) {
+        if(targetView === 'register') {
+            document.getElementById("card-login").style.display = "none";
+            document.getElementById("card-register").style.display = "block";
+        } else {
+            document.getElementById("card-register").style.display = "none";
+            document.getElementById("card-login").style.display = "block";
+        }
+    }
+
+    // --- Simulated OTP System Flow Logic ---
+    function handleRegistrationOTP() {
+        const name = document.getElementById("reg-name").value.trim();
+        const post = document.getElementById("reg-post").value.trim();
+        const phone = document.getElementById("reg-phone").value.trim();
+        const pass = document.getElementById("reg-pass").value.trim();
+
+        if(!name || !post || !phone || !pass) { alert("Kripya sabhi registration details fill karein!"); return; }
+        if(phone.length !== 10 || isNaN(phone)) { alert("Kripya sahi 10-digit ka mobile number dalein!"); return; }
+
+        let mockGeneratedOTP = Math.floor(1000 + Math.random() * 9000);
+        alert(`[SMS Gateway Mockup] OTP sent successfully to phone +91 ${phone}.\nYour Verification Code is: ${mockGeneratedOTP}`);
+
+        let userEnteredOTP = prompt("Apke register number par bheja gaya 4-digit OTP code darj karein:");
+        if(userEnteredOTP === String(mockGeneratedOTP)) {
+            adminCreds = { user: phone, pass: pass, name: name, post: post, phone: phone };
+            localStorage.setItem("qr_admin_account_v2", JSON.stringify(adminCreds));
+            alert("Admin Registration Successful! Ab aap login kar sakte hain.");
+            toggleAuthView('login');
+            document.getElementById("admin-user").value = phone;
+        } else if(userEnteredOTP !== null) {
+            alert("Galat OTP! Verification fail ho gaya hai.");
+        }
+    }
+
+    function handleForgotPasswordOTP() {
+        let phoneInput = prompt("Apna registered mobile number dalein password reset karne ke liye:");
+        if(!phoneInput) return;
+
+        if(phoneInput.trim() === adminCreds.phone || phoneInput.trim() === adminCreds.user) {
+            let mockResetOTP = Math.floor(1000 + Math.random() * 9000);
+            alert(`[SMS Gateway Mockup] Password Reset Security Token Code Sent.\nReset Verification Code: ${mockResetOTP}`);
+
+            let userOTPInput = prompt("Password update karne ke liye OTP dalein:");
+            if(userOTPInput === String(mockResetOTP)) {
+                let newPassword = prompt("Naya password banayein:");
+                if(newPassword && newPassword.trim() !== "") {
+                    adminCreds.pass = newPassword.trim();
+                    localStorage.setItem("qr_admin_account_v2", JSON.stringify(adminCreds));
+                    alert("Password successfully badal diya gaya hai! Naye credentials se login karein.");
+                } else {
+                    alert("Incomplete entry configuration. Reset cancelled.");
+                }
+            } else if(userOTPInput !== null) {
+                alert("Galat OTP Token mismatch!");
+            }
+        } else {
+            alert("Yeh Number record me maujud nahi hai!");
+        }
+    }
+
+    // --- Authentication Logic Validation ---
+    function checkLogin() {
+        let u = document.getElementById("admin-user").value.trim();
+        let p = document.getElementById("admin-pass").value.trim();
+        if((u === adminCreds.user || u === adminCreds.phone) && p === adminCreds.pass) {
+            isAdminLoggedIn = true;
+            document.getElementById("admin-user").value = "";
+            document.getElementById("admin-pass").value = "";
+            document.getElementById("admin-welcome-title").innerText = `${adminCreds.name} (${adminCreds.post})`;
+            switchView('admin-dashboard');
+        } else {
+            alert("Galat Username, Mobile Number ya Password!");
+        }
+    }
+
+    function logoutAdmin() {
+        isAdminLoggedIn = false;
+        switchView('teacher');
+    }
+
+    // --- Calendar Setup Renderer Engine (2026-2030) ---
+    function initCalendarDropdowns() {
+        const yearSelect = document.getElementById("cal-year-select");
+        const monthSelect = document.getElementById("cal-month-select");
+        
+        yearSelect.innerHTML = "";
+        monthSelect.innerHTML = "";
+
+        for(let y = 2026; y <= 2030; y++) {
+            yearSelect.innerHTML += `<option value="${y}">${y}</option>`;
+        }
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        monthNames.forEach((m, idx) => {
+            monthSelect.innerHTML += `<option value="${idx + 1}">${m}</option>`;
+        });
+
+        const now = new Date();
+        let initialYear = now.getFullYear();
+        if(initialYear < 2026 || initialYear > 2030) initialYear = 2026;
+        
+        yearSelect.value = initialYear;
+        monthSelect.value = now.getMonth() + 1;
+        renderCalendarGrid();
+    }
+
+    function renderCalendarGrid() {
+        const year = parseInt(document.getElementById("cal-year-select").value);
+        const month = parseInt(document.getElementById("cal-month-select").value);
+        const container = document.getElementById("calendar-view-container");
+        
+        container.innerHTML = "";
+        
+        const dayHeaders = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        dayHeaders.forEach(dh => {
+            container.innerHTML += `<div class="calendar-day-header">${dh}</div>`;
+        });
+
+        const firstDayIndex = new Date(year, month - 1, 1).getDay();
+        const daysInMonth = new Date(year, month, 0).getDate();
+
+        for(let i = 0; i < firstDayIndex; i++) {
+            container.innerHTML += `<div></div>`;
+        }
+
+        for(let day = 1; day <= daysInMonth; day++) {
+            let dayOfWeek = new Date(year, month - 1, day).getDay();
+            let dateMMDD = String(month).padStart(2, '0') + "-" + String(day).padStart(2, '0');
+            
+            let isSunday = (dayOfWeek === 0);
+            let isHoliday = GOVT_HOLIDAYS_MAP[dateMMDD] ? true : false;
+            
+            let customClass = "calendar-cell";
+            let labelTitle = day;
+            if(isSunday) { customClass += " cal-sunday"; labelTitle += "<br><small>Sun</small>"; }
+            else if(isHoliday) { customClass += " cal-holiday"; labelTitle += `<br><small style='font-size:0.65rem;'>${GOVT_HOLIDAYS_MAP[dateMMDD]}</small>`; }
+            
+            container.innerHTML += `<div class="${customClass}">${labelTitle}</div>`;
+        }
+    }
+
+    // --- Add/Edit/Remove Teacher Flow Logic ---
+    function addNewTeacher() {
+        const id = document.getElementById("t-id").value.trim();
+        const name = document.getElementById("t-name").value.trim();
+        const sub = document.getElementById("t-sub").value.trim();
+        const phone = document.getElementById("t-phone").value.trim();
+        const salary = document.getElementById("t-salary").value.trim();
+
+        if(!id || !name || !sub || !phone || !salary) { alert("Kripya sabhi details bharein!"); return; }
+
+        registeredTeachers.push({ id: id, name: name, subject: sub, phone: phone, salary: Number(salary) });
+        localStorage.setItem("qr_registered_teachers", JSON.stringify(registeredTeachers));
+        
+        clearTeacherForm();
+        updateSystemData();
+        alert("Teacher successfully add ho gaye hain!");
+    }
+
+    // Intercept Name dropdown changes to conditionally open/close camera feed view
+    function handleTeacherSelectionChange() {
+        const teacherName = document.getElementById("teacher-select").value;
+        document.getElementById("success-box").style.display = "none";
+        
+        if (teacherName !== "") {
+            document.getElementById("reader").style.display = "block";
+            startScanner();
+        } else {
+            document.getElementById("reader").style.display = "none";
+            stopScanner();
+        }
+    }
+
+    function editTeacherProfile(index) {
+        const teacher = registeredTeachers[index];
+        
+        // Populate inputs for modifications
+        document.getElementById("edit-teacher-index").value = index;
+        document.getElementById("t-id").value = teacher.id;
+        document.getElementById("t-name").value = teacher.name;
+        document.getElementById("t-sub").value = teacher.subject;
+        document.getElementById("t-phone").value = teacher.phone;
+        document.getElementById("t-salary").value = teacher.salary;
+
+        // Change layout mode to Update
+        document.getElementById("form-box-title").innerText = "Edit Teacher Profile";
+        document.getElementById("form-action-buttons").innerHTML = `
+            <div class="flex-row">
+                <button class="action-btn btn-blue" onclick="saveUpdatedProfile()">Update Profile</button>
+                <button class="action-btn btn-dark" onclick="clearTeacherForm()">Cancel</button>
+            </div>
+        `;
+        // Scroll seamlessly to form view
+        document.getElementById("teacher-form-box").scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function saveUpdatedProfile() {
+        const index = document.getElementById("edit-teacher-index").value;
+        const id = document.getElementById("t-id").value.trim();
+        const name = document.getElementById("t-name").value.trim();
+        const sub = document.getElementById("t-sub").value.trim();
+        const phone = document.getElementById("t-phone").value.trim();
+        const salary = document.getElementById("t-salary").value.trim();
+
+        if(!id || !name || !sub || !phone || !salary) { alert("Fields khali nahi chhode ja sakte!"); return; }
+
+        // Apply changes
+        registeredTeachers[index] = { id: id, name: name, subject: sub, phone: phone, salary: Number(salary) };
+        localStorage.setItem("qr_registered_teachers", JSON.stringify(registeredTeachers));
+        
+        clearTeacherForm();
+        updateSystemData();
+        alert("Teacher profile successfully update ho gayi hai!");
+    }
+
+    function clearTeacherForm() {
+        document.getElementById("edit-teacher-index").value = "";
+        document.getElementById("t-id").value = ""; 
+        document.getElementById("t-name").value = "";
+        document.getElementById("t-sub").value = ""; 
+        document.getElementById("t-phone").value = "";
+        document.getElementById("t-salary").value = "";
+
+        document.getElementById("form-box-title").innerText = "Add New Teacher";
+        document.getElementById("form-action-buttons").innerHTML = `
+            <button class="action-btn btn-blue" onclick="addNewTeacher()">Add Teacher</button>
+        `;
+    }
+
+    function removeTeacher(index) {
+        if(confirm("Kya aap sach me is teacher ko delete karna chahte hain?")) {
+            registeredTeachers.splice(index, 1);
+            localStorage.setItem("qr_registered_teachers", JSON.stringify(registeredTeachers));
+            clearTeacherForm();
+            updateSystemData();
+        }
+    }
+
+    document.getElementById("report-teacher-select").addEventListener("change", function() {
+        document.getElementById("monthly-report-display").style.display = "none";
+    });
+    document.getElementById("report-month").addEventListener("change", function() {
+        document.getElementById("monthly-report-display").style.display = "none";
+    });
+
+    // --- Report Calculations Engine ---
+    function processReport(action) {
+        attendanceLogs = JSON.parse(localStorage.getItem("qr_attendance_logs")) || [];
+
+        const teacherName = document.getElementById("report-teacher-select").value;
+        const monthYear = document.getElementById("report-month").value; 
+        
+        if(!teacherName || !monthYear) { alert("Please select Teacher and Month."); return; }
+
+        const teacher = registeredTeachers.find(t => t.name === teacherName);
+        const [yearStr, monthStr] = monthYear.split("-");
+        const year = parseInt(yearStr);
+        const month = parseInt(monthStr);
+
+        let logsForTeacher = attendanceLogs.filter(l => l.name === teacherName);
+        
+        const daysInMonth = new Date(year, month, 0).getDate();
+        let presentCount = 0;
+        let lateCount = 0;
+        let absentDaysArr = [];
+        let holidayCountExempted = 0;
+
+        for(let d = 1; d <= daysInMonth; d++) {
+            let checkDate = year + "-" + String(month).padStart(2, '0') + "-" + String(d).padStart(2, '0');
+            let logFound = logsForTeacher.find(l => l.isoDate === checkDate);
+            
+            let dayOfWeek = new Date(year, month - 1, d).getDay(); 
+            let dateMMDD = String(month).padStart(2, '0') + "-" + String(d).padStart(2, '0');
+            
+            let isSunday = (dayOfWeek === 0);
+            let isGovtHoliday = GOVT_HOLIDAYS_MAP[dateMMDD] ? true : false;
+
+            if(logFound) {
+                presentCount++;
+                if(logFound.status === 'Late') lateCount++;
+            } else {
+                if(!isSunday && !isGovtHoliday) {
+                    absentDaysArr.push(checkDate); 
+                } else {
+                    holidayCountExempted++;
+                }
+            }
+        }
+
+        let latePenaltyDays = Math.floor(lateCount / 3) * 0.5;
+
+        let extraSundayPenalty = 0;
+        for(let d = 1; d <= daysInMonth; d++) {
+            let currDateObj = new Date(year, month - 1, d);
+            if(currDateObj.getDay() === 6) { 
+                let satIso = year + "-" + String(month).padStart(2,'0') + "-" + String(d).padStart(2,'0');
+                let monDateObj = new Date(year, month - 1, d + 2);
+                let monIso = monDateObj.getFullYear() + "-" + String(monDateObj.getMonth()+1).padStart(2,'0') + "-" + String(monDateObj.getDate()).padStart(2,'0');
+                
+                let satAbsent = absentDaysArr.includes(satIso);
+                let monAbsent = false;
+
+                if (monDateObj.getMonth() + 1 === month) {
+                    monAbsent = absentDaysArr.includes(monIso);
+                } else {
+                    let logsNextMonth = logsForTeacher.find(l => l.isoDate === monIso);
+                    let monDayOfWeek = monDateObj.getDay();
+                    let monMMDD = String(monDateObj.getMonth()+1).padStart(2, '0') + "-" + String(monDateObj.getDate()).padStart(2, '0');
+                    if (!logsNextMonth && monDayOfWeek !== 0 && !GOVT_HOLIDAYS_MAP[monMMDD]) {
+                        monAbsent = true; 
+                    }
+                }
+                
+                if(satAbsent && monAbsent) {
+                    extraSundayPenalty++;
+                }
+            }
+        }
+
+        const totalAbsentWorkingDays = absentDaysArr.length;
+        const totalDeductionDays = totalAbsentWorkingDays + latePenaltyDays + extraSundayPenalty;
+        const dailySalary = teacher.salary / 30;
+        let calculatedSalary = Math.round(teacher.salary - (totalDeductionDays * dailySalary));
+        if(calculatedSalary < 0) calculatedSalary = 0;
+
+        if (action === 'view') {
+            let viewHtml = `<h4 style="color:#1e3a8a; margin-bottom:10px;">Report: ${teacherName} (${monthYear})</h4>`;
+            viewHtml += `<div class="table-responsive"><table class="record-table"><thead><tr><th>Date</th><th>Time</th><th>Status</th></tr></thead><tbody>`;
+            
+            let logsFound = false;
+            logsForTeacher.forEach(log => {
+                if(log.isoDate.startsWith(monthYear)) {
+                    logsFound = true;
+                    let styleClass = log.status === 'Late' ? 'status-late' : 'status-present';
+                    viewHtml += `<tr><td>${log.isoDate}</td><td>${log.time}</td><td><span class="${styleClass}">${log.status}</span></td></tr>`;
+                }
+            });
+            if(!logsFound) viewHtml += `<tr><td colspan="3" style="text-align:center;">No records found for this month</td></tr>`;
+            viewHtml += `</tbody></table></div>`;
+            
+            viewHtml += `<div style="margin-top:15px; padding:15px; background:#e0f2fe; border-radius:6px; font-size:0.95rem;">`;
+            viewHtml += `<strong>Total Days Absent:</strong> ${totalAbsentWorkingDays} Days<br>`;
+            viewHtml += `<strong>Holidays/Sundays Exempted:</strong> ${holidayCountExempted} Days<br>`;
+            viewHtml += `<strong>Late Marks:</strong> ${lateCount} (-${latePenaltyDays} Day)<br>`;
+            viewHtml += `<strong>Sat-Mon Deduction:</strong> -${extraSundayPenalty} Day<br>`;
+            viewHtml += `<strong style="color:red; display:block; margin-top:5px;">Total Salary Deduction: -${totalDeductionDays} Days</strong>`;
+            viewHtml += `<h3 style="margin-top:10px; color:#1e3a8a; border-top:1px solid #bae6fd; padding-top:10px;">Final Salary: Rs. ${calculatedSalary}</h3>`;
+            viewHtml += `</div>`;
+            
+            const displayDiv = document.getElementById("monthly-report-display");
+            displayDiv.innerHTML = viewHtml;
+            displayDiv.style.display = "block";
+        }
+        else if (action === 'download') {
+            let csvContent = "Report For: " + teacherName + " (" + monthYear + ")\n\n";
+            csvContent += "Date,Time,Status\n";
+            
+            logsForTeacher.forEach(log => {
+                if(log.isoDate.startsWith(monthYear)) {
+                    csvContent += `${log.isoDate},${log.time},${log.status}\n`;
+                }
+            });
+
+            csvContent += `\nTotal Working Days Absent,${totalAbsentWorkingDays}`;
+            csvContent += `\nPaid Holidays & Sundays,${holidayCountExempted}`;
+            csvContent += `\nTotal Late Days,${lateCount}`;
+            csvContent += `\nHalf Day Deduction (Due to Lates),${latePenaltyDays} days`;
+            csvContent += `\nExtra Sunday Deduction (Sat-Mon Rule),${extraSundayPenalty} days`;
+            csvContent += `\n\nTotal Salary Deduction,${totalDeductionDays} days`;
+            csvContent += `\nFinal Calculated Salary,Rs. ${calculatedSalary}`;
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `${teacherName}_Salary_${monthYear}.csv`;
+            link.click();
+        } 
+        else if (action === 'whatsapp') {
+            let msg = `*Brilliant English School*\nMonthly Salary Report\n\n`;
+            msg += `Teacher: ${teacher.name}\n`;
+            msg += `Month: ${monthYear}\n`;
+            msg += `Base Salary: Rs. ${teacher.salary}\n`;
+            msg += `---------------------\n`;
+            msg += `Working Days Absent: ${totalAbsentWorkingDays}\n`;
+            msg += `Exempted Holidays: ${holidayCountExempted}\n`;
+            msg += `Late Marks: ${lateCount}\n`;
+            msg += `Deduction (Lates): -${latePenaltyDays} Days\n`;
+            msg += `Deduction (Sat-Mon): -${extraSundayPenalty} Days\n`;
+            msg += `---------------------\n`;
+            msg += `*FINAL SALARY: Rs. ${calculatedSalary}*\n\n`;
+            msg += `Please contact the Head Master if you have any questions.`;
+
+            let phoneStr = teacher.phone.replace(/\D/g,'');
+            if(phoneStr.length === 10) phoneStr = "91" + phoneStr;
+            window.open(`https://wa.me/${phoneStr}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+    }
+
+    // --- Dynamic System Updates Refresh ---
+    function updateSystemData() {
+        const scanSelect = document.getElementById("teacher-select");
+        const reportSelect = document.getElementById("report-teacher-select");
+        const manageList = document.getElementById("manage-teacher-list");
+        
+        scanSelect.innerHTML = '<option value="">-- Select Your Name --</option>';
+        reportSelect.innerHTML = '<option value="">-- Select Teacher --</option>';
+        manageList.innerHTML = '';
+
+        registeredTeachers.forEach((t, index) => {
+            scanSelect.innerHTML += `<option value="${t.name}">${t.name} (${t.id})</option>`;
+            reportSelect.innerHTML += `<option value="${t.name}">${t.name} (${t.id})</option>`;
+            manageList.innerHTML += `<tr>
+                <td><strong>${t.name}</strong> (${t.id})<br><small style="color:#666">${t.subject} | Mob: ${t.phone}</small></td>
+                <td>Rs.${t.salary}</td>
+                <td>
+                    <button class="action-btn btn-yellow" onclick="editTeacherProfile(${index})">Edit</button>
+                    <button class="action-btn btn-red" onclick="removeTeacher(${index})">Remove</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    function hideAllCards() {
+        document.getElementById("card-login").style.display = "none";
+        document.getElementById("card-register").style.display = "none";
+        document.getElementById("card-admin").style.display = "none";
+        document.getElementById("card-teacher").style.display = "none";
+        document.getElementById("btn-admin").className = "btn-inactive";
+        document.getElementById("btn-teacher").className = "btn-inactive";
+        stopScanner();
+    }
+
+    function switchView(view) {
+        hideAllCards();
+        if (view === 'admin' || view === 'admin-dashboard') {
+            document.getElementById("btn-admin").className = "btn-active";
+            if(isAdminLoggedIn) {
+                document.getElementById("card-admin").style.display = "block";
+                renderAdminLogs();
+            } else {
+                document.getElementById("card-login").style.display = "block";
+            }
+        } else {
+            document.getElementById("btn-teacher").className = "btn-active";
+            document.getElementById("card-teacher").style.display = "block";
+            document.getElementById("success-box").style.display = "none";
+            document.getElementById("teacher-select").value = ""; 
+            document.getElementById("reader").style.display = "none"; 
+        }
+    }
+
+    function startScanner() {
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("reader");
+        }
+        if (isScanning) return; 
+        
+        html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 250, height: 250 } },
+            (decodedText) => { onScanSuccess(decodedText); },
+            (error) => {}
+        ).then(() => {
+            isScanning = true;
+        }).catch(err => {
+            console.error("Camera Setup Error:", err);
+        });
+    }
+    
+    function stopScanner() {
+        if (html5QrCode && isScanning) {
+            html5QrCode.stop().then(() => {
+                isScanning = false;
+                html5QrCode.clear();
+            }).catch(e => console.error(e));
+        }
+    }
+
+    function onScanSuccess(decodedText) {
+        const teacherName = document.getElementById("teacher-select").value;
+        if (!teacherName) { alert("Please select your name first!"); return; }
+
+        if (decodedText === SECRET_TOKEN) {
+            stopScanner(); 
+            document.getElementById("reader").style.display = "none"; // Hide camera element seamlessly post scan
+            
+            const now = new Date();
+            const hours = now.getHours();
+            const minutes = now.getMinutes();
+            
+            const timeString = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+            const isoDate = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,'0') + "-" + String(now.getDate()).padStart(2,'0');
+
+            let statusObj = 'Present';
+            if(hours > 9 || (hours === 9 && minutes > 5)) {
+                statusObj = 'Late';
+            }
+
+            attendanceLogs = JSON.parse(localStorage.getItem("qr_attendance_logs")) || [];
+            const alreadyScanned = attendanceLogs.find(l => l.name === teacherName && l.isoDate === isoDate);
+            if(!alreadyScanned) {
+                attendanceLogs.push({ name: teacherName, time: timeString, isoDate: isoDate, status: statusObj });
+                localStorage.setItem("qr_attendance_logs", JSON.stringify(attendanceLogs));
+            } else {
+                statusObj = alreadyScanned.status; 
+            }
+
+            const msgBox = document.getElementById("success-box");
+            if(statusObj === 'Late') {
+                msgBox.className = "success-msg late-msg";
+                document.getElementById("msg-title").innerText = "WARNING: LATE MARKED";
+            } else {
+                msgBox.className = "success-msg";
+                document.getElementById("msg-title").innerText = "SUCCESS: PRESENT MARKED";
+            }
+
+            document.getElementById("success-details").innerHTML = `
+                <strong>Teacher:</strong> ${teacherName}<br>
+                <strong>Date:</strong> ${isoDate}<br>
+                <strong>Time:</strong> <span style="font-weight:bold;">${timeString}</span><br>
+                <strong>Status:</strong> ${statusObj}
+            `;
+            msgBox.style.display = "block";
+            document.getElementById("teacher-select").value = ""; // Reset dropdown configuration
+            renderAdminLogs();
+        } else {
+            alert("Invalid QR Code! Please scan the official school QR.");
+        }
+    }
+
+    function renderAdminLogs() {
+        attendanceLogs = JSON.parse(localStorage.getItem("qr_attendance_logs")) || [];
+        const tbody = document.getElementById("admin-logs");
+        tbody.innerHTML = "";
+        
+        const now = new Date();
+        const todayIso = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,'0') + "-" + String(now.getDate()).padStart(2,'0');
+        const todaysLogs = attendanceLogs.filter(log => log.isoDate === todayIso);
+
+        if (todaysLogs.length === 0) { tbody.innerHTML = "<tr><td colspan='3' style='text-align:center;'>No scans yet today.</td></tr>"; return; }
+
+        todaysLogs.slice().reverse().forEach(log => {
+            let styleClass = log.status === 'Late' ? 'status-late' : 'status-present';
+            tbody.innerHTML += `<tr><td><strong>${log.name}</strong></td><td>${log.time}</td><td><span class="${styleClass}">${log.status}</span></td></tr>`;
+        });
+    }
+
+    // --- System Initializations Configuration ---
+    updateSystemData();
+    initCalendarDropdowns();
+    switchView('teacher');
+    
+    const currentDate = new Date();
+    document.getElementById("report-month").value = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,'0')}`;
+</script>
+
+</body>
+</html>
